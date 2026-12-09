@@ -31,24 +31,46 @@ from modules.voice_assistant import (
 
 
 def configure_voice_assistance():
-    """Ask whether the user wants optional text-to-speech assistance."""
+    """Configure voice output and the repeated-menu speech preference.
+
+    Returns a tuple: (voice_enabled, speak_menu_every_time).
+    When repeated menu speech is disabled, the menu is spoken on its first
+    display only. Input prompts and operation messages remain spoken.
+    """
     while True:
         answer = input("Enable voice assistance? (yes/no): ").strip().lower()
 
         if answer in ("yes", "y"):
-            if initialize_voice_assistant():
-                print("Voice assistance is enabled.")
-                speak("Welcome to Movie and Book Watchlist Manager.")
-            else:
-                print("Continuing in text-only mode.")
-            return
+            if not initialize_voice_assistant():
+                print("Voice assistance could not start. Continuing in text-only mode.")
+                return False, False
+
+            print("Voice assistance is enabled.")
+            speak("Welcome to Movie and Book Watchlist Manager.")
+
+            while True:
+                menu_answer = input(
+                    "Speak all 10 menu options every time? (yes/no): "
+                ).strip().lower()
+
+                if menu_answer in ("yes", "y"):
+                    print("The full menu will be spoken every time.")
+                    return True, True
+
+                if menu_answer in ("no", "n"):
+                    speak(
+                        "The full menu will be spoken only the first time. "
+                        "Input prompts and operation messages will still be spoken."
+                    )
+                    return True, False
+
+                print("Please enter yes or no.")
 
         if answer in ("no", "n"):
             print("Voice assistance is disabled. Continuing in text-only mode.")
-            return
+            return False, False
 
         print("Please enter yes or no.")
-
 
 def load_watchlist():
     """Load saved movie and book records from watchlist.txt."""
@@ -165,7 +187,7 @@ def save_watchlist(watchlist):
 
 def main():
     """Run the main menu and connect all project modules."""
-    configure_voice_assistance()
+    voice_enabled, speak_menu_every_time = configure_voice_assistance()
     watchlist = load_watchlist()
 
     if watchlist is None:
@@ -173,9 +195,19 @@ def main():
         stop_voice_assistant()
         return
 
+    first_menu_display = True
+
     try:
         while True:
-            display_menu()
+            # Always display the menu as text. In quick voice mode, pyttsx3
+            # speaks the full menu only on the first display.
+            announce_menu = voice_enabled and (
+                speak_menu_every_time or first_menu_display
+            )
+            display_menu(speak_menu=announce_menu)
+            first_menu_display = False
+
+            # The choice prompt remains spoken whenever voice assistance is on.
             choice = get_menu_choice()
 
             if choice == 1:
@@ -247,7 +279,6 @@ def main():
 
     finally:
         stop_voice_assistant()
-
 
 if __name__ == "__main__":
     main()

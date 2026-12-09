@@ -1,25 +1,34 @@
+"""Main menu and user interaction module."""
+
+import builtins
+
 from modules.voice_assistant import voice_input as input, voice_print as print
 
 
-# Main Menu and User Interaction module
+def display_menu(speak_menu=True):
+    """Display all menu options and optionally speak them with TTS.
 
-def display_menu():
-    # Show project name and all 10 menu options
-    print("\nMovie & Book Watchlist Manager")
-    print("1. Add Movie or Book")
-    print("2. View All Records")
-    print("3. Search by Title")
-    print("4. Filter by Genre")
-    print("5. Filter by Type")
-    print("6. Update Record")
-    print("7. Delete Record")
-    print("8. View Top-Rated Records")
-    print("9. View Collection Statistics")
-    print("10. Exit")
+    speak_menu=True  : print and speak every menu line.
+    speak_menu=False : print menu lines silently; NVDA/screen readers can
+                       still read the visible text.
+    """
+    menu_print = print if speak_menu else builtins.print
+
+    menu_print("\nMovie & Book Watchlist Manager")
+    menu_print("1. Add Movie or Book")
+    menu_print("2. View All Records")
+    menu_print("3. Search by Title")
+    menu_print("4. Filter by Genre")
+    menu_print("5. Filter by Type")
+    menu_print("6. Update Record")
+    menu_print("7. Delete Record")
+    menu_print("8. View Top-Rated Records")
+    menu_print("9. View Collection Statistics")
+    menu_print("10. Exit")
 
 
 def get_menu_choice():
-    # Keep asking until user enters a valid number from 1 to 10
+    """Ask for a valid menu choice from 1 to 10."""
     while True:
         user_input = input("Enter your choice (1-10): ").strip()
 
@@ -35,10 +44,10 @@ def get_menu_choice():
 
         if 1 <= choice <= 10:
             return choice
+
         print("Wrong choice. Enter a number between 1 and 10.")
 
 
-# Test code runs only when this file is executed directly.
 if __name__ == "__main__":
     while True:
         display_menu()
