@@ -1,4 +1,10 @@
-from modules.voice_assistant import voice_input as input, voice_print as print
+"""Create, update, delete, and rank watchlist records."""
+
+from modules.voice_assistant import voice_print as print
+from modules.input_helpers import prompt_or_cancel
+
+
+VALID_STATUSES = ("To Start", "In Progress", "Completed")
 
 
 def find_title(watchlist, name):
@@ -10,61 +16,83 @@ def find_title(watchlist, name):
 
 
 def get_valid_status():
-    """Ask the user for a valid status."""
-    status = input("Enter status (To Start / In Progress / Completed): ").strip().title()
-    if status not in ("To Start", "In Progress", "Completed"):
+    """Keep asking until a valid status is entered or the operation is cancelled."""
+    while True:
+        status = prompt_or_cancel(
+            "Enter status (To Start / In Progress / Completed)"
+        )
+        if status is None:
+            return None
+
+        status = status.title()
+        if status in VALID_STATUSES:
+            return status
+
         print("Wrong status. Write To Start, In Progress or Completed.")
-        return ""
-    return status
 
 
 def get_valid_rating():
-    """Ask the user for a valid rating from 1 to 10."""
-    try:
-        rating = int(input("Enter rating from 1 to 10: ").strip())
-    except ValueError:
-        print("Wrong input. Enter a number only.")
-        return 0
+    """Keep asking until an integer rating from 1 to 10 is entered or cancelled."""
+    while True:
+        rating_text = prompt_or_cancel("Enter rating from 1 to 10")
+        if rating_text is None:
+            return None
 
-    if rating < 1 or rating > 10:
+        try:
+            rating = int(rating_text)
+        except ValueError:
+            print("Wrong input. Enter a whole number from 1 to 10.")
+            continue
+
+        if 1 <= rating <= 10:
+            return rating
+
         print("Wrong rating. Enter a value between 1 and 10.")
-        return 0
-
-    return rating
 
 
 def add_entry(watchlist):
-    """Add a new movie or book to the watchlist and validate inputs."""
-    title = input("Enter movie or book name: ").strip()
-    if title == "" or "|" in title:
-        print("Wrong name. Do not leave it empty or use the | symbol.")
-        return
+    """Add a record, retrying invalid fields and allowing cancellation."""
+    while True:
+        title = prompt_or_cancel("Enter movie or book name")
+        if title is None:
+            return
+        if title == "" or "|" in title:
+            print("Wrong name. Do not leave it empty or use the | symbol.")
+            continue
 
-    old_title = find_title(watchlist, title)
-    if old_title != "":
-        print("This name is already saved:", old_title)
-        return
+        old_title = find_title(watchlist, title)
+        if old_title:
+            print("This name is already saved:", old_title)
+            continue
+        break
 
-    entry_type = input("Enter type (Movie or Book): ").strip().title()
-    if entry_type not in ("Movie", "Book"):
+    while True:
+        entry_type = prompt_or_cancel("Enter type (Movie or Book)")
+        if entry_type is None:
+            return
+        entry_type = entry_type.title()
+        if entry_type in ("Movie", "Book"):
+            break
         print("Wrong type. Please write Movie or Book.")
-        return
 
-    genre = input("Enter genre like Action, Comedy, Sci-Fi: ").strip().title()
-    clean_genre = (
-        genre.replace(" ", "")
-        .replace("-", "")
-        .replace(",", "")
-        .replace("&", "")
-        .replace("/", "")
-    )
-
-    if genre == "" or "|" in genre or not clean_genre.isalpha():
+    while True:
+        genre = prompt_or_cancel("Enter genre like Action, Comedy, Sci-Fi")
+        if genre is None:
+            return
+        genre = genre.title()
+        clean_genre = (
+            genre.replace(" ", "")
+            .replace("-", "")
+            .replace(",", "")
+            .replace("&", "")
+            .replace("/", "")
+        )
+        if genre != "" and "|" not in genre and clean_genre.isalpha():
+            break
         print("Wrong genre. Use letters and common separators only; do not use |.")
-        return
 
     status = get_valid_status()
-    if status == "":
+    if status is None:
         return
 
     if status == "To Start":
@@ -72,114 +100,123 @@ def add_entry(watchlist):
         print("Not started yet, so rating is 0.")
     else:
         rating = get_valid_rating()
-        if rating == 0:
+        if rating is None:
             return
 
     watchlist[title] = {
         "type": entry_type,
         "genre": genre,
         "status": status,
-        "rating": rating
+        "rating": rating,
     }
     print("Saved successfully:", title)
 
 
 def update_entry(watchlist):
-    """Update the status, rating, or both for a saved movie or book."""
-    if len(watchlist) == 0:
+    """Update a record using retryable prompts and safe cancellation."""
+    if not watchlist:
         print("Watchlist is empty. Nothing to update.")
         return
 
-    s_name = input("Enter name to update: ").strip()
-    found = find_title(watchlist, s_name)
+    while True:
+        name = prompt_or_cancel("Enter name to update")
+        if name is None:
+            return
+        found = find_title(watchlist, name)
+        if found:
+            break
+        print("Name not found in watchlist. Please try again.")
 
-    if found == "":
-        print("Name not found in watchlist.")
-        return
+    old_status = watchlist[found]["status"]
+    old_rating = watchlist[found]["rating"]
 
-    print("Old status:", watchlist[found]["status"])
-    print("Old rating:", watchlist[found]["rating"])
-    print("1. Update status")
-    print("2. Update rating")
-    print("3. Update both")
+    while True:
+        print("Old status:", old_status)
+        print("Old rating:", old_rating)
+        print("1. Update status")
+        print("2. Update rating")
+        print("3. Update both")
 
-    choice = input("Choose 1, 2 or 3: ").strip()
+        choice = prompt_or_cancel("Choose 1, 2 or 3")
+        if choice is None:
+            return
+        if choice not in ("1", "2", "3"):
+            print("Wrong choice. Enter 1, 2 or 3, or type cancel.")
+            continue
 
+        if choice == "2" and old_status == "To Start":
+            print("Status is To Start. Change the status first to give a rating.")
+            continue
+        break
+
+    # Gather all required values before changing the dictionary. If the user
+    # cancels part-way through, the original record remains unchanged.
     if choice == "1":
         new_status = get_valid_status()
-        if new_status == "":
+        if new_status is None:
             return
 
-        old_status = watchlist[found]["status"]
-
+        new_rating = old_rating
         if new_status == "To Start":
-            watchlist[found]["status"] = "To Start"
-            watchlist[found]["rating"] = 0
-            print("Status updated and rating set to 0.")
-
+            new_rating = 0
         elif old_status == "To Start":
             print("Now enter a rating because the status is changing from To Start.")
             new_rating = get_valid_rating()
-            if new_rating == 0:
+            if new_rating is None:
                 return
-
-            watchlist[found]["status"] = new_status
-            watchlist[found]["rating"] = new_rating
-            print("Status and rating updated.")
-
-        else:
-            watchlist[found]["status"] = new_status
-            print("Status updated.")
-
-    elif choice == "2":
-        if watchlist[found]["status"] == "To Start":
-            print("Status is To Start. Change the status first to give a rating.")
-            return
-
-        new_rating = get_valid_rating()
-        if new_rating == 0:
-            return
-
-        watchlist[found]["rating"] = new_rating
-        print("Rating updated.")
-
-    elif choice == "3":
-        new_status = get_valid_status()
-        if new_status == "":
-            return
-
-        if new_status == "To Start":
-            watchlist[found]["status"] = "To Start"
-            watchlist[found]["rating"] = 0
-            print("Status updated to To Start and rating set to 0.")
-            return
-
-        new_rating = get_valid_rating()
-        if new_rating == 0:
-            return
 
         watchlist[found]["status"] = new_status
         watchlist[found]["rating"] = new_rating
-        print("Status and rating updated.")
+        if new_status == "To Start":
+            print("Status updated and rating set to 0.")
+        elif old_status == "To Start":
+            print("Status and rating updated.")
+        else:
+            print("Status updated.")
+
+    elif choice == "2":
+        new_rating = get_valid_rating()
+        if new_rating is None:
+            return
+        watchlist[found]["rating"] = new_rating
+        print("Rating updated.")
 
     else:
-        print("Wrong choice. Nothing changed.")
+        new_status = get_valid_status()
+        if new_status is None:
+            return
+
+        if new_status == "To Start":
+            new_rating = 0
+        else:
+            new_rating = get_valid_rating()
+            if new_rating is None:
+                return
+
+        watchlist[found]["status"] = new_status
+        watchlist[found]["rating"] = new_rating
+        if new_status == "To Start":
+            print("Status updated to To Start and rating set to 0.")
+        else:
+            print("Status and rating updated.")
 
 
 def delete_entry(watchlist):
-    """Delete a saved movie or book from the watchlist."""
-    if len(watchlist) == 0:
+    """Delete a record; retry unknown titles and allow cancellation."""
+    if not watchlist:
         print("Watchlist is empty. Nothing to delete.")
         return
 
-    s_name = input("Enter name to delete: ").strip()
-    found = find_title(watchlist, s_name)
-
-    if found == "":
-        print("Name not found in watchlist.")
-    else:
-        del watchlist[found]
-        print("Deleted:", found)
+    while True:
+        name = prompt_or_cancel("Enter name to delete")
+        if name is None:
+            return
+        found = find_title(watchlist, name)
+        if found:
+            del watchlist[found]
+            print("Deleted:", found)
+            return
+        print("Name not found in watchlist. Please try again.")
 
 
 def show_top_rated(watchlist):
@@ -201,7 +238,6 @@ def show_top_rated(watchlist):
     r_list.sort()
     print("Top-rated list:")
     rank = 1
-
     for neg_rating, lower_title, title in r_list:
         real_rating = -neg_rating
         item_type = watchlist[title]["type"]
