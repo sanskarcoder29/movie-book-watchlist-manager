@@ -95,9 +95,9 @@ def add_entry(watchlist):
     if status is None:
         return
 
-    if status == "To Start":
+    if status in ("To Start", "In Progress"):
         rating = 0
-        print("Not started yet, so rating is 0.")
+        print("This item is not completed yet, so its rating is set to 0.")
     else:
         rating = get_valid_rating()
         if rating is None:
@@ -144,8 +144,8 @@ def update_entry(watchlist):
             print("Wrong choice. Enter 1, 2 or 3, or type cancel.")
             continue
 
-        if choice == "2" and old_status == "To Start":
-            print("Status is To Start. Change the status first to give a rating.")
+        if choice == "2" and old_status != "Completed":
+            print("Only Completed items can have a rating. Change the status to Completed first.")
             continue
         break
 
@@ -156,20 +156,21 @@ def update_entry(watchlist):
         if new_status is None:
             return
 
-        new_rating = old_rating
-        if new_status == "To Start":
+        if new_status in ("To Start", "In Progress"):
             new_rating = 0
-        elif old_status == "To Start":
-            print("Now enter a rating because the status is changing from To Start.")
+        elif old_status != "Completed":
+            print("Now enter a rating because the item is being marked as Completed.")
             new_rating = get_valid_rating()
             if new_rating is None:
                 return
+        else:
+            new_rating = old_rating
 
         watchlist[found]["status"] = new_status
         watchlist[found]["rating"] = new_rating
-        if new_status == "To Start":
+        if new_status in ("To Start", "In Progress"):
             print("Status updated and rating set to 0.")
-        elif old_status == "To Start":
+        elif old_status != "Completed":
             print("Status and rating updated.")
         else:
             print("Status updated.")
@@ -186,7 +187,7 @@ def update_entry(watchlist):
         if new_status is None:
             return
 
-        if new_status == "To Start":
+        if new_status in ("To Start", "In Progress"):
             new_rating = 0
         else:
             new_rating = get_valid_rating()
@@ -195,8 +196,8 @@ def update_entry(watchlist):
 
         watchlist[found]["status"] = new_status
         watchlist[found]["rating"] = new_rating
-        if new_status == "To Start":
-            print("Status updated to To Start and rating set to 0.")
+        if new_status in ("To Start", "In Progress"):
+            print("Status updated and rating set to 0.")
         else:
             print("Status and rating updated.")
 

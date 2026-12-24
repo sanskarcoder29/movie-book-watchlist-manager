@@ -104,12 +104,15 @@ def load_watchlist():
                     print("Skipping record with invalid rating on line", line_number)
                     continue
 
-                if status == "To Start":
+                if status in ("To Start", "In Progress"):
                     if rating != 0:
-                        print("Skipping invalid To Start rating on line", line_number)
-                        continue
+                        print(
+                            "Resetting rating to 0 for a non-completed record on line",
+                            line_number,
+                        )
+                        rating = 0
                 elif rating < 1 or rating > 10:
-                    print("Skipping out-of-range rating on line", line_number)
+                    print("Skipping out-of-range Completed rating on line", line_number)
                     continue
 
                 duplicate_found = False
